@@ -31,6 +31,7 @@ const P = {
   moon:'<path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6z"/>',
   star:'<path d="M12 3.6l2.6 5.2 5.8.9-4.2 4.1 1 5.7L12 16.8l-5.2 2.7 1-5.7-4.2-4.1 5.8-.9z"/>',
   flame:'<path d="M12 22a7 7 0 0 0 7-7c0-3.1-1.6-5.5-4.5-8-.1 2.3-.9 3.5-2.2 4.2C12.8 7.6 11.6 4.8 9 2c.2 4.4-4 7.3-4 13a7 7 0 0 0 7 7Z"/><path d="M12 22a3.5 3.5 0 0 0 3.5-3.5c0-1.5-.8-2.7-2.3-4-.1 1.2-.6 1.8-1.2 2.1-.1-1.8-.7-3-1.8-4.2.1 2.3-1.7 3.8-1.7 6.1A3.5 3.5 0 0 0 12 22Z"/>',
+  calendar:'<rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M7.5 3v4M16.5 3v4M3.5 9.5h17"/>',
   starf:'<path class="f" d="M12 3.6l2.6 5.2 5.8.9-4.2 4.1 1 5.7L12 16.8l-5.2 2.7 1-5.7-4.2-4.1 5.8-.9z"/>',
   play:'<path class="f" d="M8 5.5v13l11-6.5z"/>',
   pause:'<path d="M9 6v12M15 6v12" stroke-width="2.4"/>',
@@ -156,10 +157,15 @@ function save() {
 
 function recordDailyInput() {
   if (!S) return;
+  const date = todayStr();
+  const isFirstCheckInToday = !hasDailyInput(date);
   S.activityDays = S.activityDays || {};
-  S.activityDays[todayStr()] = new Date().toISOString();
-  S.bestStreak = Math.max(Number(S.bestStreak) || 0, currentDailyStreak());
+  S.activityDays[date] = new Date().toISOString();
+  const streak = currentDailyStreak();
+  S.bestStreak = Math.max(Number(S.bestStreak) || 0, streak);
   renderStreakNote();
+
+  if (isFirstCheckInToday) showStreakCelebration(streak);
 }
 
 function hasDailyInput(date) {
@@ -200,6 +206,42 @@ function currentDailyStreak() {
 
 function bestDailyStreak() {
   return Math.max(Number(S?.bestStreak) || 0, currentDailyStreak());
+}
+
+function totalActiveDays() {
+  if (!S) return 0;
+  const dates = new Set(Object.keys(S.activityDays || {}));
+  const addDatesWithValues = (entries, isActive) => {
+    for (const [date, value] of Object.entries(entries || {})) {
+      if (isActive(value)) dates.add(date);
+    }
+  };
+
+  addDatesWithValues(S.intentions, value => String(value || '').trim().length > 0);
+  addDatesWithValues(S.moods, () => true);
+  addDatesWithValues(S.tasks, value => Array.isArray(value) && value.length > 0);
+  addDatesWithValues(S.memories, value => String(value?.text || '').trim().length > 0);
+  addDatesWithValues(S.mindful, value => Number(value || 0) > 0);
+  return dates.size;
+}
+
+function showStreakCelebration(streak) {
+  const firstName = user?.name?.trim().split(/\s+/)[0] || 'friend';
+  const daysThisWeek = ((streak - 1) % 7) + 1;
+  const activeDays = totalActiveDays();
+  const markers = Array.from({ length: 7 }, (_, index) => {
+    const active = index < daysThisWeek;
+    return `<span class="streak-pop-day ${active ? 'active' : ''}"><i>${active ? ic('check') : ''}</i><small>Day ${index + 1}</small></span>`;
+  }).join('');
+  const title = streak > 1 ? `${streak} days, gently kept` : 'Your first check-in';
+  const message = streak > 1
+    ? `You showed up for yourself, ${esc(firstName)}. Keep going at your own pace.`
+    : `A lovely beginning, ${esc(firstName)}. One small moment is enough.`;
+  calm({
+    icon: 'flame',
+    title,
+    body: `<div class="streak-pop"><p class="streak-pop-count">${streak}</p><p class="streak-pop-label">${streak === 1 ? 'Day streak' : 'Days streak'}</p><p class="streak-pop-message">${message}</p><div class="streak-pop-days">${markers}</div><p class="streak-pop-total">${activeDays} total check-in day${activeDays === 1 ? '' : 's'}</p></div>`
+  });
 }
 
 function renderStreakAchievements() {
@@ -803,8 +845,10 @@ function openProfile() {
   const dreams = Object.values(S.dreams).flat(), tasks = Object.values(S.tasks).flat();
   const mins = Object.values(S.mindful).reduce((a, b) => a + b, 0);
   const streak = currentDailyStreak();
+  const totalDays = totalActiveDays();
   const rows = [
     ['flame', '#e08b52', 'Current streak', `${streak} day${streak === 1 ? '' : 's'}`],
+    ['calendar', '#c88597', 'Total check-in days', totalDays],
     ['sprout', '#7fae7a', 'Dreams planted', dreams.length],
     ['star', '#d9a35b', 'Received', dreams.filter(d => d.done).length],
     ['check', '#6b9fcf', 'Tasks completed', tasks.filter(t => t.done).length],
