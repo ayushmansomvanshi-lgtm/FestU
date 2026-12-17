@@ -30,26 +30,44 @@
 
   const styles = `
     #moonlit-notification-root {
-      position: fixed;
-      right: 22px;
-      top: calc(env(safe-area-inset-top) + 18px);
-      z-index: 10000;
+      position: relative;
+      flex: none;
+      width: 44px;
+      height: 44px;
       font-family: var(--sans, Manrope, system-ui, sans-serif);
       color: var(--ink, #24312b);
     }
 
+    #moonlit-notification-root[hidden] {
+      display: none;
+    }
+
+    #moonlit-notification-root.standalone {
+      position: fixed;
+      top: calc(env(safe-area-inset-top) + 18px);
+      right: max(16px, calc((100vw - 520px) / 2 + 20px));
+      z-index: 10000;
+    }
+
     #moonlit-notification-bell {
       position: relative;
-      width: 46px;
-      height: 46px;
-      border-radius: 50%;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      flex: none;
       display: grid;
       place-items: center;
+      border-radius: 50%;
       background: var(--card2, rgba(255,255,255,.9));
       border: 1px solid var(--line, rgba(0,0,0,.1));
       box-shadow: 0 8px 28px -14px var(--shade, rgba(0,0,0,.3));
       cursor: pointer;
       color: inherit;
+    }
+
+    #moonlit-notification-bell:focus-visible {
+      outline: 2px solid var(--ac, #6b9b80);
+      outline-offset: 3px;
     }
 
     #moonlit-notification-bell svg {
@@ -65,7 +83,7 @@
     #moonlit-notification-count {
       position: absolute;
       right: -3px;
-      top: -3px;
+      top: -7px;
       min-width: 18px;
       height: 18px;
       padding: 0 5px;
@@ -86,7 +104,8 @@
     #moonlit-notification-panel {
       position: absolute;
       right: 0;
-      top: 56px;
+      top: calc(100% + 10px);
+      z-index: 10000;
       width: min(360px, calc(100vw - 32px));
       max-height: min(520px, calc(100vh - 100px));
       overflow: hidden;
@@ -106,12 +125,15 @@
     .mln-head {
       padding: 17px 18px 13px;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
       border-bottom: 1px solid var(--line, rgba(0,0,0,.08));
     }
 
     .mln-head strong {
+      flex: 1 1 100%;
       font-family: var(--serif, Georgia, serif);
       font-size: 21px;
       font-weight: 400;
@@ -119,16 +141,32 @@
 
     .mln-actions {
       display: flex;
-      gap: 12px;
+      width: 100%;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px 10px;
       align-items: center;
     }
 
     .mln-actions button {
       font: 600 11px var(--sans, system-ui);
+      min-height: 32px;
+      flex: 0 0 auto;
+      padding: 5px 2px;
       color: var(--ink2, currentColor);
       cursor: pointer;
+      white-space: nowrap;
       background: none;
       border: 0;
+    }
+
+    #mln-close {
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      display: grid;
+      place-items: center;
+      font-size: 15px;
     }
 
     #moonlit-notification-list {
@@ -203,9 +241,8 @@
     }
 
     @media (max-width: 520px) {
-      #moonlit-notification-root {
+      #moonlit-notification-root.standalone {
         right: 16px;
-        top: calc(env(safe-area-inset-top) + 12px);
       }
 
       #moonlit-notification-panel {
@@ -229,6 +266,7 @@
 
     const root = document.createElement('div');
     root.id = 'moonlit-notification-root';
+    root.hidden = true;
 
     root.innerHTML = `
       <button
@@ -265,7 +303,13 @@
       </section>
     `;
 
-    document.body.appendChild(root);
+    const headerActions = document.querySelector('#app .cap');
+    if (headerActions) {
+      headerActions.appendChild(root);
+    } else {
+      root.classList.add('standalone');
+      document.body.appendChild(root);
+    }
 
     root.querySelector('#moonlit-notification-bell')
       .addEventListener('click', async () => {
@@ -623,42 +667,26 @@
   async function init() {
     addUI();
 
-    try {
-      const authUser = await getUser();
+    supabase.auth.onAuthStateChange((_event, session) => {
+      currentUser = session?.user || null;
+      const root = document.getElementById('moonlit-notification-root');
+      if (root) root.hidden = !currentUser;
 
-      if (!authUser) return;
+      items = [];
+      render();
 
-      await refresh();
-
-      subscribe();
-
-      supabase.auth.onAuthStateChange(async (_event, session) => {
-        currentUser = session?.user || null;
-
-        items = [];
-
-        render();
-
-        if (currentUser) {
+      if (currentUser) {
+        // Defer Supabase calls until after the auth callback releases its lock.
+        setTimeout(async () => {
           await refresh();
           subscribe();
-        } else {
-          if (channel) {
-            supabase.removeChannel(channel);
-          }
-
-          channel = null;
-
-          closePanel();
-        }
-      });
-
-    } catch (error) {
-      console.error(
-        'Moonlit notifications initialization failed:',
-        error
-      );
-    }
+        }, 0);
+      } else {
+        if (channel) supabase.removeChannel(channel);
+        channel = null;
+        closePanel();
+      }
+    });
   }
 
   window.MoonlitNotifications = {

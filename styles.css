@@ -96,7 +96,8 @@ input::placeholder,textarea::placeholder{color:var(--ink3)}
   -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-bottom:1px solid var(--line);opacity:0;pointer-events:none;transition:opacity .5s}
 .topbar.show{opacity:1}
 .hd{margin-bottom:24px}
-.cap{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;color:var(--ink2);font-weight:500}
+.cap{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;color:var(--ink2);font-weight:500;min-width:0}
+.cap>span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .atm{font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:999px;background:var(--card2);border:1px solid var(--line);white-space:nowrap}
 .hd h1{font-family:var(--serif);font-weight:300;font-size:34px;line-height:1.12;letter-spacing:-.025em;margin-top:10px}
 .view{display:none}.view.active{display:block;animation:in .8s ease}
