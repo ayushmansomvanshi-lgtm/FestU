@@ -317,7 +317,10 @@ $('#authForm').addEventListener('submit', async e => {
       const { data, error } = await supabaseClient.auth.signUp({
         email,
         password,
-        options: { data: { display_name: name } }
+        options: {
+          emailRedirectTo: `${MOONLIT_APP_URL}/`,
+          data: { display_name: name }
+        }
       });
       if (error) throw error;
 

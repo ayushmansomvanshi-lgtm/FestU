@@ -4,6 +4,7 @@ async function signUpWithEmail(name, email, password) {
     email,
     password,
     options: {
+      emailRedirectTo: `${MOONLIT_APP_URL}/`,
       data: {
         display_name: name
       }
