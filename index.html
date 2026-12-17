@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#edf2ec">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Moonlit">
+<title>Moonlit</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..500;1,9..144,300..500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-view="auth">
+<div class="sky" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<!-- ============ AUTH ============ -->
+<main id="auth" class="auth" hidden>
+  <div class="auth-in">
+    <div class="a-orb" aria-hidden="true"></div>
+    <h1 class="brand">Moonlit</h1>
+    <p class="tag">Breathe. Dream. Begin gently.</p>
+    <div class="seg" id="authSeg"><span class="thumb"></span>
+      <button type="button" data-m="in" class="on">Sign in</button>
+      <button type="button" data-m="up">Create account</button>
+    </div>
+    <form id="authForm" novalidate>
+      <div class="card fields" id="fields">
+        <label class="fld su" hidden><span data-ic="person"></span><input id="aName" placeholder="Your name" autocomplete="name"></label>
+        <label class="fld"><span data-ic="mail"></span><input id="aEmail" type="email" placeholder="Email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false"></label>
+        <label class="fld"><span data-ic="lock"></span><input id="aPw" type="password" placeholder="Password" autocomplete="current-password"><button type="button" class="eye" id="eye" aria-label="Show password"></button></label>
+        <label class="fld su" hidden><span data-ic="lock"></span><input id="aPw2" type="password" placeholder="Confirm password" autocomplete="new-password"></label>
+      </div>
+      <p class="err" id="authErr"></p>
+      <button class="btn wide" id="authBtn" disabled>Sign in</button>
+    </form>
+    <p class="fine"><span data-ic="lock"></span>Your journal stays private on this device.</p>
+  </div>
+</main>
+
+<!-- ============ APP ============ -->
+<div id="app" hidden>
+  <div class="topbar" id="topbar"><span id="tbTitle"></span></div>
+  <div class="wrap">
+    <header class="hd">
+      <div class="cap"><span id="cap"></span><button class="atm" id="atmChip"></button></div>
+      <h1 id="title"></h1>
+    </header>
+
+    <!-- DREAMS -->
+    <section class="view" id="v-dreams">
+      <div class="seg" id="seg"><span class="thumb"></span>
+        <button data-t="year" class="on">Year</button><button data-t="month">Month</button><button data-t="week">Week</button>
+      </div>
+      <div class="periods" id="chips"></div>
+      <div class="card hero">
+        <div class="glow"></div>
+        <p class="kicker" id="heroKicker"></p>
+        <h2 id="heroTitle"></h2>
+        <input class="word" id="wordIn" maxlength="40" autocomplete="off">
+        <div class="hero-row">
+          <button class="btn" id="playAff" data-ic="play">Affirm</button>
+          <button class="btn soft" id="heroAdd" data-ic="plus">Add dream</button>
+        </div>
+        <div class="hprog"><i id="heroBar"></i></div>
+        <p class="hstats" id="hstats"></p>
+      </div>
+      <div class="cats" id="cats"></div>
+      <div class="sh"><span id="dreamHead">Dreams</span><button class="link" id="editDreams">Edit</button></div>
+      <div class="dlist" id="dreamGroup"></div>
+    </section>
+
+    <!-- TODAY -->
+    <section class="view" id="v-today">
+      <div class="daynav">
+        <button class="ibtn" id="prevDay" data-ic="chevl" aria-label="Previous day"></button>
+        <div class="dn"><b id="tDay"></b><span id="tDate"></span></div>
+        <button class="ibtn" id="nextDay" data-ic="chevr" aria-label="Next day"></button>
+      </div>
+      <div class="card intent"><p class="lbl">Intention</p><input id="intentIn" maxlength="90" placeholder="Today, I will move gently…" autocomplete="off"></div>
+      <div class="card pondcard">
+        <div class="pond">
+          <svg viewBox="0 0 200 200" aria-hidden="true">
+            <defs><clipPath id="pc"><circle cx="100" cy="100" r="92"/></clipPath></defs>
+            <circle cx="100" cy="100" r="92" class="pond-bg"/>
+            <g clip-path="url(#pc)"><g id="water" style="transform:translateY(210px)">
+              <path class="w2" d="M0 4 Q25 -6 50 4 T100 4 T150 4 T200 4 T250 4 T300 4 T350 4 T400 4 V230 H0Z"/>
+              <path class="w1" d="M0 0 Q25 -10 50 0 T100 0 T150 0 T200 0 T250 0 T300 0 T350 0 T400 0 V230 H0Z"/>
+            </g></g>
+            <circle cx="100" cy="100" r="92" class="pond-ring"/>
+          </svg>
+          <div class="pond-t"><b id="tBig"></b><span id="tSub"></span></div>
+        </div>
+        <div class="pside"><p class="lbl">This week</p><p id="tMsg"></p><div class="wk" id="wk"></div></div>
+      </div>
+      <div class="card moodcard"><p class="lbl">Your inner weather</p><div class="weather" id="weather"></div></div>
+      <button class="card breathcard" id="breathCard"><span class="bc-orb"></span><div><b>Take a mindful minute</b><small id="mindNote"></small></div><span data-ic="chevr"></span></button>
+      <div class="sh"><span>Tasks</span><button class="link" id="editTasks">Edit</button></div>
+      <div class="card list" id="taskGroup">
+        <div id="taskRows"></div>
+        <form class="row addrow" id="taskForm"><span data-ic="plusc"></span><input id="taskIn" placeholder="Add a gentle task" maxlength="120" autocomplete="off" enterkeyhint="done"></form>
+      </div>
+      <div class="center"><button class="link" id="clearDone">Clear completed</button></div>
+    </section>
+
+    <!-- MEMORIES -->
+    <section class="view" id="v-memories">
+      <div id="memToday"></div>
+      <div class="sh"><span id="memHead">Memory garden</span><button class="link" id="addPast">+ Past day</button></div>
+      <div class="grid" id="memGrid"></div>
+    </section>
+  </div>
+
+  <nav class="tabbar">
+    <button class="tab" data-v="dreams"><span data-ic="sparkles"></span><b>Dreams</b></button>
+    <button class="tab" data-v="today"><span data-ic="sun"></span><b>Today</b></button>
+    <button class="breath-btn" id="breathBtn" aria-label="Breathe"><span data-ic="wind"></span></button>
+    <button class="tab" data-v="memories"><span data-ic="cards"></span><b>Memories</b></button>
+    <button class="tab" id="meBtn"><span class="mini-av" id="miniAv"></span><b>You</b></button>
+  </nav>
+</div>
+
+<!-- ============ SHEETS ============ -->
+<div class="scrim" id="scrim"></div>
+
+<section class="sheet" id="dreamSheet" role="dialog" aria-label="Dream">
+  <div class="grab"></div>
+  <div class="snav"><button class="link" data-close>Cancel</button><b id="dTitle">New dream</b><button class="btn sm" id="dSave" disabled>Plant</button></div>
+  <div class="sbody">
+    <div class="card"><textarea id="dText" rows="3" maxlength="200" placeholder="Write it as if it's already yours…"></textarea></div>
+    <div class="starters" id="starters"><button type="button">I am</button><button type="button">I have</button><button type="button">I welcome</button><button type="button">I'm so grateful that</button></div>
+    <div class="sh"><span>Area of life</span></div>
+    <div class="catgrid" id="catGrid"></div>
+    <p class="hstats" style="margin-top:18px;text-align:center">Planting for <b id="dScope"></b></p>
+  </div>
+</section>
+
+<section class="sheet" id="memSheet" role="dialog" aria-label="Memory">
+  <div class="grab"></div>
+  <div class="snav"><button class="link" data-close>Cancel</button><b id="mTitle">Memory</b><button class="btn sm" id="mSave">Keep</button></div>
+  <div class="sbody">
+    <div class="card"><label class="row" style="min-height:56px"><span class="txt">Day</span><input type="date" id="mDate" class="datein"></label></div>
+    <div class="sh"><span>How did it feel?</span></div>
+    <div class="card pad"><div class="moods" id="moods"></div></div>
+    <div class="sh"><span>Paper</span></div>
+    <div class="styles" id="styles"></div>
+    <textarea id="mText" class="memtext s1" maxlength="600"></textarea>
+    <div id="mDelWrap" style="margin-top:22px"><button class="btn soft wide danger" id="mDel">Let this memory go</button></div>
+  </div>
+</section>
+
+<section class="sheet" id="profSheet" role="dialog" aria-label="You">
+  <div class="grab"></div>
+  <div class="snav"><span></span><b>You</b><button class="link" data-close>Done</button></div>
+  <div class="sbody">
+    <div class="prof"><div class="av" id="pAv"></div><h3 id="pName"></h3><p id="pEmail"></p></div>
+    <div class="sh"><span>Your journey</span></div>
+    <div class="card" id="pStats"></div>
+    <div class="sh"><span>Atmosphere</span></div>
+    <div class="atms" id="atms"></div>
+    <div style="margin-top:28px"><button class="btn soft wide danger" id="signOut">Sign out</button></div>
+    <p class="fine" id="pSince"></p>
+  </div>
+</section>
+
+<!-- ============ CALM MODES ============ -->
+<div class="mode" id="breathe" role="dialog" aria-label="Breathe">
+  <div class="mode-top"><button class="ibtn" id="brClose" data-ic="xmark" aria-label="Close"></button><button class="ibtn snd" aria-label="Ocean sound"></button></div>
+  <div class="br-wrap"><span class="br-ring"></span><span class="br-ring r2"></span><div id="brOrb"></div></div>
+  <p class="br-phase" id="brPhase">Ready when you are</p>
+  <p class="br-sub" id="brSub">Find a comfortable position</p>
+  <div class="br-len" id="brLen"><button data-m="1" class="on">1 min</button><button data-m="3">3 min</button><button data-m="5">5 min</button></div>
+  <button class="btn" id="brGo">Begin</button>
+  <div class="br-prog"><i id="brBar"></i></div>
+</div>
+
+<div class="mode" id="affirm" role="dialog" aria-label="Affirmations">
+  <div class="af-orb"></div>
+  <div class="mode-top"><button class="ibtn" id="afClose" data-ic="xmark" aria-label="Close"></button><button class="ibtn snd" aria-label="Ocean sound"></button></div>
+  <p class="af-kick" id="afKick"></p>
+  <p class="af-text" id="afText"></p>
+  <p class="af-cat" id="afCat"></p>
+  <div class="af-dots" id="afDots"></div>
+  <div class="af-ctrl"><button class="ibtn" id="afPrev" data-ic="chevl" aria-label="Previous"></button><button class="play" id="afPlay" aria-label="Play or pause"></button><button class="ibtn" id="afNext" data-ic="chevr" aria-label="Next"></button></div>
+</div>
+
+<!-- ============ POPUPS ============ -->
+<div class="island" id="island" role="status"><span class="isl-ic"></span><span class="isl-t"></span><span class="isl-s"></span></div>
+<div class="calm" id="calm" aria-live="polite">
+  <div class="ripples"><i></i><i></i><i></i></div>
+  <div class="calm-in"><div class="calm-ic" id="cIc"></div><h2 id="cTitle"></h2><div id="cBody"></div><p class="tap">Tap anywhere to continue</p></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase.js"></script>
+<script src="notification.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
