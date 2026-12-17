@@ -30,6 +30,7 @@ const P = {
   house:'<path d="M3.8 10.6L12 4l8.2 6.6V19c0 .8-.7 1.5-1.5 1.5H15v-5.5H9v5.5H5.3c-.8 0-1.5-.7-1.5-1.5z"/>',
   moon:'<path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6z"/>',
   star:'<path d="M12 3.6l2.6 5.2 5.8.9-4.2 4.1 1 5.7L12 16.8l-5.2 2.7 1-5.7-4.2-4.1 5.8-.9z"/>',
+  flame:'<path d="M12 22a7 7 0 0 0 7-7c0-3.1-1.6-5.5-4.5-8-.1 2.3-.9 3.5-2.2 4.2C12.8 7.6 11.6 4.8 9 2c.2 4.4-4 7.3-4 13a7 7 0 0 0 7 7Z"/><path d="M12 22a3.5 3.5 0 0 0 3.5-3.5c0-1.5-.8-2.7-2.3-4-.1 1.2-.6 1.8-1.2 2.1-.1-1.8-.7-3-1.8-4.2.1 2.3-1.7 3.8-1.7 6.1A3.5 3.5 0 0 0 12 22Z"/>',
   starf:'<path class="f" d="M12 3.6l2.6 5.2 5.8.9-4.2 4.1 1 5.7L12 16.8l-5.2 2.7 1-5.7-4.2-4.1 5.8-.9z"/>',
   play:'<path class="f" d="M8 5.5v13l11-6.5z"/>',
   pause:'<path d="M9 6v12M15 6v12" stroke-width="2.4"/>',
@@ -157,6 +158,7 @@ function recordDailyInput() {
   if (!S) return;
   S.activityDays = S.activityDays || {};
   S.activityDays[todayStr()] = new Date().toISOString();
+  renderStreakNote();
 }
 
 function hasDailyInput(date) {
@@ -169,6 +171,29 @@ function hasDailyInput(date) {
     String(S.memories?.[date]?.text || '').trim() ||
     Number(S.mindful?.[date] || 0) > 0
   );
+}
+
+function currentDailyStreak() {
+  if (!S) return 0;
+
+  let cursor = parse(todayStr());
+  if (!hasDailyInput(ymd(cursor))) cursor.setDate(cursor.getDate() - 1);
+
+  let streak = 0;
+  while (streak < 3660 && hasDailyInput(ymd(cursor))) {
+    streak++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
+function renderStreakNote() {
+  const streak = currentDailyStreak();
+  const note = $('#tStreak');
+  if (!note) return;
+  note.textContent = streak
+    ? `🔥 ${streak}-day streak`
+    : 'Your first check-in starts a streak';
 }
 
 async function loadData(authUser) {
@@ -588,6 +613,7 @@ function renderToday() {
   const d = parse(tDate);
   $('#tDay').textContent = dayLabel();
   $('#tDate').textContent = d.toLocaleDateString('en', { weekday:'long', day:'numeric', month:'long' });
+  renderStreakNote();
   $('#intentIn').value = S.intentions[tDate] || '';
   const items = S.tasks[tDate] || [], done = items.filter(x => x.done).length, p = items.length ? done / items.length : 0;
   $('#water').style.transform = `translateY(${items.length ? 192 - p * 176 : 214}px)`;
@@ -744,7 +770,9 @@ function openProfile() {
   $('#pName').textContent = user.name; $('#pEmail').textContent = user.email;
   const dreams = Object.values(S.dreams).flat(), tasks = Object.values(S.tasks).flat();
   const mins = Object.values(S.mindful).reduce((a, b) => a + b, 0);
+  const streak = currentDailyStreak();
   const rows = [
+    ['flame', '#e08b52', 'Current streak', `${streak} day${streak === 1 ? '' : 's'}`],
     ['sprout', '#7fae7a', 'Dreams planted', dreams.length],
     ['star', '#d9a35b', 'Received', dreams.filter(d => d.done).length],
     ['check', '#6b9fcf', 'Tasks completed', tasks.filter(t => t.done).length],
