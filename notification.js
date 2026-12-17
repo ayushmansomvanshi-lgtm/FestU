@@ -14,6 +14,10 @@
 
   const supabase = supabaseClient;
   const productionUrl = 'https://moonlit-sigma.vercel.app/';
+  const isAppleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isInstalledApp = window.matchMedia('(display-mode: standalone)').matches ||
+    window.navigator.standalone === true;
 
   let currentUser = null;
   let items = [];
@@ -366,10 +370,18 @@
     const help = document.getElementById('mln-alert-help');
     if (!button) return;
 
-    if (!('Notification' in window)) {
-      button.textContent = 'Alerts unavailable';
+    if (isAppleMobile && !isInstalledApp) {
+      button.textContent = 'Add Moonlit to Home Screen';
       button.disabled = true;
-      if (help) help.textContent = 'This browser does not support system notifications.';
+      if (help) help.textContent = 'On iPhone and iPad, install this site from Safari using Share → Add to Home Screen, then open Moonlit from its new icon to enable system alerts.';
+    } else if (isAppleMobile) {
+      button.textContent = 'iPhone alerts need setup';
+      button.disabled = true;
+      if (help) help.textContent = 'iPhone/iPad system alerts require an installed web app, a service worker, and Web Push support. Moonlit does not have its Push server configured yet; in-app notifications still work.';
+    } else if (!('Notification' in window)) {
+      button.textContent = 'Open in a supported browser';
+      button.disabled = true;
+      if (help) help.textContent = 'This browser or embedded web view does not expose system alerts. Open Moonlit in Safari, Chrome, or another supported browser; in-app notifications still work here.';
     } else if (!window.isSecureContext) {
       button.textContent = 'Open secure website';
       button.disabled = false;
