@@ -68,6 +68,21 @@
         <div class="hprog"><i id="heroBar"></i></div>
         <p class="hstats" id="hstats"></p>
       </div>
+      <button class="dream-galaxy" id="dreamGalaxy" type="button" aria-label="Explore all your dreams">
+        <span class="galaxy-art" aria-hidden="true">
+          <span class="galaxy-orbit orbit-one"></span>
+          <span class="galaxy-orbit orbit-two"></span>
+          <i class="galaxy-star star-one">✦</i><i class="galaxy-star star-two">✧</i><i class="galaxy-star star-three">✦</i>
+          <b id="dreamTotal">0</b>
+        </span>
+        <span class="galaxy-copy">
+          <small class="lbl">Your dream constellation</small>
+          <strong id="dreamGalaxyTitle">A universe of possibilities</strong>
+          <small id="dreamGalaxyStats">Start with one dream and let it grow.</small>
+          <span class="galaxy-dots" id="dreamGalaxyDots" aria-hidden="true"></span>
+        </span>
+        <span class="galaxy-action">Explore <span data-ic="arrow"></span></span>
+      </button>
       <div class="cats" id="cats"></div>
       <div class="sh"><span id="dreamHead">Dreams</span><button class="link" id="editDreams">Edit</button></div>
       <div class="dlist" id="dreamGroup"></div>
@@ -196,6 +211,31 @@
   <div class="ripples"><i></i><i></i><i></i></div>
   <div class="calm-in"><div class="calm-ic" id="cIc"></div><h2 id="cTitle"></h2><div id="cBody"></div><p class="tap">Tap anywhere to continue</p></div>
 </div>
+
+<!-- ============ DREAM CONSTELLATION DIALOG ============ -->
+<dialog id="galaxyDialog" class="galaxy-dialog" closedby="any" aria-labelledby="galaxyTitle">
+  <div class="galaxy-head">
+    <div>
+      <p class="lbl">Your universe</p>
+      <h1 id="galaxyTitle">Dream constellation</h1>
+      <p class="galaxy-sub" id="galaxySub"></p>
+    </div>
+    <button type="button" class="ibtn" id="galaxyClose" data-ic="xmark" aria-label="Close dream constellation"></button>
+  </div>
+  <div class="galaxy-body">
+    <div class="constellation-card">
+      <div class="constellation-map" id="constellationMap"></div>
+      <div class="constellation-spotlight" id="constellationSpotlight"></div>
+    </div>
+    <div class="galaxy-meter" id="galaxyMeter"></div>
+    <div class="galaxy-filters" id="galaxyFilters"></div>
+    <div class="galaxy-actions">
+      <button type="button" class="btn sm" id="galaxyAffirm" data-ic="play">Affirm all</button>
+      <button type="button" class="btn soft sm" id="galaxyPlant" data-ic="plus">Plant dream</button>
+    </div>
+    <div class="galaxy-list" id="galaxyList"></div>
+  </div>
+</dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase.js"></script>
 <script src="notification.js"></script>

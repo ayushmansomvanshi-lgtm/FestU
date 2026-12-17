@@ -546,14 +546,225 @@ function scopes(type) {
     return { key:`m-${y}-${pad(m+1)}`, label: MON[m] + (y !== now.getFullYear() ? ' ’' + String(y).slice(2) : ''), title: MONTHS[m] };
   });
   const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
-  return Array.from({ length:8 }, (_, i) => {
+  return Array.from({ length: 8 }, (_, i) => {
     const s = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 7*i), e = new Date(s.getFullYear(), s.getMonth(), s.getDate() + 6);
     return { key:'w-' + ymd(s), label: i === 0 ? 'This week' : i === 1 ? 'Next week' : `${s.getDate()} ${MON[s.getMonth()]}`, title: `${s.getDate()} ${MON[s.getMonth()]} – ${e.getDate()} ${MON[e.getMonth()]}` };
   });
 }
 const curScope = () => scopes(mType)[mSel[mType]];
 
+function allDreams() {
+  return Object.values(S?.dreams || {}).flatMap(list => Array.isArray(list) ? list : []);
+}
+
+function parseScopeMeta(key) {
+  if (/^y-\d{4}$/.test(key)) return { label: key.slice(2), type: 'year' };
+  const monthMatch = key.match(/^m-(\d{4})-(\d{2})$/);
+  if (monthMatch) {
+    const idx = Number(monthMatch[2]) - 1;
+    return { label: `${MON[idx] || monthMatch[2]} ${monthMatch[1]}`, type: 'month' };
+  }
+  const weekMatch = key.match(/^w-(\d{4}-\d{2}-\d{2})$/);
+  if (weekMatch) {
+    const d = parse(weekMatch[1]);
+    return { label: `${d.getDate()} ${MON[d.getMonth()]} week`, type: 'week' };
+  }
+  return { label: key, type: null };
+}
+
+function allDreamEntries() {
+  const entries = [];
+  for (const [scopeKey, list] of Object.entries(S?.dreams || {})) {
+    if (!Array.isArray(list) || !list.length) continue;
+    const meta = parseScopeMeta(scopeKey);
+    for (const dream of list) {
+      if (!dream || !dream.text) continue;
+      entries.push({ dream, scopeKey, scopeLabel: meta.label, scopeType: meta.type });
+    }
+  }
+  return entries;
+}
+
+function findScopeTarget(scopeKey) {
+  for (const type of ['year', 'month', 'week']) {
+    const index = scopes(type).findIndex(sc => sc.key === scopeKey);
+    if (index !== -1) return { type, index };
+  }
+  return null;
+}
+
+function hashId(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h);
+}
+
+function renderDreamGalaxy() {
+  const entries = allDreamEntries();
+  const total = entries.length;
+  const received = entries.filter(entry => entry.dream.done).length;
+  const seasons = new Set(entries.map(entry => entry.scopeKey)).size;
+  $('#dreamTotal').textContent = total;
+  $('#dreamGalaxyTitle').textContent = total
+    ? `${total} dream${total === 1 ? '' : 's'} in your universe`
+    : 'A universe of possibilities';
+  $('#dreamGalaxyStats').textContent = total
+    ? `${received} received · ${total - received} unfolding · ${seasons} season${seasons === 1 ? '' : 's'}`
+    : 'Plant your first dream and let it grow.';
+  $('#dreamGalaxy').setAttribute('aria-label', `Explore ${total} dream${total === 1 ? '' : 's'} across all seasons`);
+  const dots = entries.slice(0, 14).map(({ dream }) => {
+    const c = catOf(dream.cat);
+    return `<i class="${dream.done ? 'done' : ''}" style="--c:${c.c}"></i>`;
+  }).join('');
+  $('#dreamGalaxyDots').innerHTML = total > 14 ? `${dots}<span>+${total - 14}</span>` : dots;
+}
+
+const galaxyState = { filter: 'all', selectedId: null };
+
+function constellationPoints(entries) {
+  const total = entries.length;
+  const goldenAngle = 2.39996323;
+  return entries.map((entry, index) => {
+    if (total === 1) return { ...entry, x: 210, y: 110 };
+    const h = hashId(entry.dream.id || entry.dream.text || String(index));
+    const radius = Math.sqrt((index + 0.55) / total);
+    const angle = index * goldenAngle + ((h % 100) / 100 - 0.5) * 0.45;
+    const x = 210 + Math.cos(angle) * radius * 162;
+    const y = 110 + Math.sin(angle) * radius * 74;
+    return { ...entry, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
+  });
+}
+
+function renderGalaxyDialog() {
+  const allEntries = allDreamEntries();
+  const total = allEntries.length;
+  const totalReceived = allEntries.filter(entry => entry.dream.done).length;
+  const seasonsCount = new Set(allEntries.map(entry => entry.scopeKey)).size;
+
+  $('#galaxySub').textContent = total
+    ? `${total} dream${total === 1 ? '' : 's'} across ${seasonsCount} season${seasonsCount === 1 ? '' : 's'}`
+    : 'Your sky is waiting for its first star';
+
+  $('#galaxyMeter').innerHTML = [
+    [total, 'Total dreams'],
+    [totalReceived, 'Received'],
+    [total - totalReceived, 'Unfolding']
+  ].map(([value, label]) => `<div class="meter-pill"><b>${value}</b><small>${label}</small></div>`).join('');
+
+  if (galaxyState.filter !== 'all' && !allEntries.some(e => (e.dream.cat || 'growth') === galaxyState.filter)) {
+    galaxyState.filter = 'all';
+  }
+
+  const filterCats = [{ id: 'all', name: 'All', c: 'var(--ac)', count: total }].concat(
+    CATS.map(c => ({
+      ...c,
+      count: allEntries.filter(e => (e.dream.cat || 'growth') === c.id).length
+    })).filter(c => c.count > 0)
+  );
+  $('#galaxyFilters').innerHTML = filterCats.map(c =>
+    `<button type="button" class="cat ${galaxyState.filter === c.id ? 'on' : ''}" data-c="${c.id}" style="--c:${c.c}"><i></i>${c.name}<em>${c.count}</em></button>`
+  ).join('');
+
+  const filtered = galaxyState.filter === 'all'
+    ? allEntries
+    : allEntries.filter(e => (e.dream.cat || 'growth') === galaxyState.filter);
+
+  if (!filtered.some(e => e.dream.id === galaxyState.selectedId)) {
+    galaxyState.selectedId = filtered[0]?.dream.id || null;
+  }
+
+  const points = constellationPoints(filtered);
+  const ambient = Array.from({ length: 26 }, (_, i) => {
+    const ax = ((i * 73 + 29) % 396) + 12;
+    const ay = ((i * 137 + 19) % 196) + 12;
+    const r = (i % 3) * 0.45 + 0.6;
+    const op = ((i % 4) * 0.12 + 0.18).toFixed(2);
+    return `<circle cx="${ax}" cy="${ay}" r="${r}" fill="#eceeff" opacity="${op}"/>`;
+  }).join('');
+
+  const linesByCat = {};
+  for (const pt of points) {
+    const catId = pt.dream.cat || 'growth';
+    (linesByCat[catId] = linesByCat[catId] || []).push(pt);
+  }
+  const lines = Object.entries(linesByCat).flatMap(([catId, group]) => {
+    const color = catOf(catId).c;
+    return group.slice(1).map((pt, i) => {
+      const prev = group[i];
+      return `<line x1="${prev.x}" y1="${prev.y}" x2="${pt.x}" y2="${pt.y}" stroke="${color}" stroke-opacity="0.38" stroke-width="1.2" stroke-dasharray="3 3"/>`;
+    });
+  }).join('');
+
+  const starsHtml = points.map(pt => {
+    const c = catOf(pt.dream.cat);
+    const active = pt.dream.id === galaxyState.selectedId;
+    const left = (pt.x / 420 * 100).toFixed(2);
+    const top = (pt.y / 220 * 100).toFixed(2);
+    return `<button type="button" class="constellation-star ${pt.dream.done ? 'done' : ''} ${active ? 'active' : ''}" data-id="${esc(pt.dream.id)}" data-scope="${esc(pt.scopeKey)}" style="left:${left}%;top:${top}%;--c:${c.c}" aria-label="${esc(pt.dream.text)} (${esc(c.name)}, ${esc(pt.scopeLabel)})" aria-pressed="${active}"><span>${pt.dream.done ? '✦' : '✧'}</span></button>`;
+  }).join('');
+
+  $('#constellationMap').innerHTML = points.length
+    ? `<svg class="constellation-svg" viewBox="0 0 420 220" preserveAspectRatio="none" aria-hidden="true">${ambient}${lines}</svg>${starsHtml}`
+    : `<svg class="constellation-svg" viewBox="0 0 420 220" preserveAspectRatio="none" aria-hidden="true">${ambient}</svg><div class="constellation-empty"><b>A quiet night sky</b><p>Plant your first dream and watch your constellation light up across seasons.</p></div>`;
+
+  const selected = points.find(p => p.dream.id === galaxyState.selectedId) || null;
+  if (selected) {
+    const c = catOf(selected.dream.cat);
+    const target = findScopeTarget(selected.scopeKey);
+    $('#constellationSpotlight').innerHTML = `
+      <div class="spotlight-info">
+        <div class="spotlight-meta"><span class="spotlight-dot" style="--c:${c.c}"></span><span>${esc(c.name)}</span><span>·</span><span>${esc(selected.scopeLabel)}</span>${selected.dream.done ? '<span>· Received</span>' : ''}</div>
+        <div class="spotlight-text">“${esc(selected.dream.text)}”</div>
+      </div>
+      <div class="spotlight-actions">
+        <button type="button" class="btn soft sm" data-galaxy-star="${esc(selected.dream.id)}" data-scope="${esc(selected.scopeKey)}">${selected.dream.done ? 'Received' : 'Mark received'}</button>
+        ${target ? `<button type="button" class="btn sm" data-galaxy-jump="${esc(selected.scopeKey)}">Open</button>` : ''}
+      </div>`;
+  } else {
+    $('#constellationSpotlight').innerHTML = `<p class="spotlight-empty">Every dream you plant becomes a star in your sky.</p>`;
+  }
+
+  $('#galaxyAffirm').disabled = filtered.length === 0;
+  $('#galaxyAffirm').textContent = galaxyState.filter === 'all' ? 'Affirm all' : `Affirm ${catOf(galaxyState.filter).name}`;
+
+  $('#galaxyList').innerHTML = filtered.length
+    ? filtered.map(entry => {
+      const c = catOf(entry.dream.cat);
+      const active = entry.dream.id === galaxyState.selectedId;
+      return `<div class="gitem ${entry.dream.done ? 'done' : ''} ${active ? 'active' : ''}" data-id="${esc(entry.dream.id)}" data-scope="${esc(entry.scopeKey)}" style="--c:${c.c}">
+        <span class="tile" style="--c:${c.c}">${ic(c.icon)}</span>
+        <button type="button" class="gitem-body" data-galaxy-select="${esc(entry.dream.id)}">
+          <strong>${esc(entry.dream.text)}</strong>
+          <span class="gitem-meta"><span class="gitem-season">${esc(entry.scopeLabel)}</span><span>${entry.dream.done ? 'Received with gratitude' : c.name}</span></span>
+        </button>
+        <button type="button" class="starb" data-galaxy-star="${esc(entry.dream.id)}" data-scope="${esc(entry.scopeKey)}" aria-label="${entry.dream.done ? 'Mark as unfolding' : 'Mark as received'}">${ic(entry.dream.done ? 'starf' : 'star')}</button>
+      </div>`;
+    }).join('')
+    : '';
+}
+
+function openGalaxyDialog() {
+  const entries = allDreamEntries();
+  galaxyState.filter = 'all';
+  galaxyState.selectedId = entries[0]?.dream.id || null;
+  renderGalaxyDialog();
+  const dialog = $('#galaxyDialog');
+  if (typeof dialog.showModal === 'function') dialog.showModal();
+  else dialog.setAttribute('open', '');
+}
+
+function closeGalaxyDialog() {
+  const dialog = $('#galaxyDialog');
+  if (!dialog.open) return;
+  if (typeof dialog.close === 'function') dialog.close();
+  else dialog.removeAttribute('open');
+}
+
 function renderDreams() {
+  renderDreamGalaxy();
   const list = scopes(mType), sc = list[mSel[mType]];
   $('#chips').hidden = mType === 'year';
   $('#chips').innerHTML = list.map((s, i) => `<button class="per ${i === mSel[mType] ? 'on' : ''}" data-i="${i}">${esc(s.label)}${(S.dreams[s.key] || []).length ? '<i></i>' : ''}</button>`).join('');
@@ -589,7 +800,79 @@ $('#seg').addEventListener('click', e => { const b = e.target.closest('button');
 $('#chips').addEventListener('click', e => { const b = e.target.closest('.per'); if (!b) return; mSel[mType] = +b.dataset.i; editDreams = false; renderDreams(); });
 $('#cats').addEventListener('click', e => { const b = e.target.closest('.cat'); if (!b) return; catFilter = b.dataset.c; renderDreams(); });
 $('#heroAdd').addEventListener('click', () => openDreamSheet(null));
-$('#playAff').addEventListener('click', openAffirm);
+$('#playAff').addEventListener('click', () => openAffirm());
+$('#dreamGalaxy').addEventListener('click', openGalaxyDialog);
+$('#galaxyClose').addEventListener('click', closeGalaxyDialog);
+$('#galaxyDialog').addEventListener('click', e => {
+  const filterBtn = e.target.closest('#galaxyFilters .cat');
+  if (filterBtn) {
+    galaxyState.filter = filterBtn.dataset.c;
+    renderGalaxyDialog();
+    return;
+  }
+  const starBtn = e.target.closest('.constellation-star');
+  if (starBtn) {
+    galaxyState.selectedId = starBtn.dataset.id;
+    renderGalaxyDialog();
+    return;
+  }
+  const selectBtn = e.target.closest('[data-galaxy-select]');
+  if (selectBtn) {
+    galaxyState.selectedId = selectBtn.dataset.galaxySelect;
+    renderGalaxyDialog();
+    return;
+  }
+  const toggleBtn = e.target.closest('[data-galaxy-star]');
+  if (toggleBtn) {
+    const id = toggleBtn.dataset.galaxyStar;
+    const scopeKey = toggleBtn.dataset.scope;
+    const dream = (S.dreams[scopeKey] || []).find(item => item.id === id);
+    if (!dream) return;
+    dream.done = !dream.done;
+    save();
+    renderDreams();
+    renderGalaxyDialog();
+    return;
+  }
+  const jumpBtn = e.target.closest('[data-galaxy-jump]');
+  if (jumpBtn) {
+    const target = findScopeTarget(jumpBtn.dataset.galaxyJump);
+    if (!target) return;
+    mType = target.type;
+    mSel[mType] = target.index;
+    catFilter = 'all';
+    setSeg($('#seg'), $(`#seg [data-t="${mType}"]`));
+    closeGalaxyDialog();
+    renderDreams();
+    $('#dreamHead').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+});
+$('#galaxyAffirm').addEventListener('click', () => {
+  const entries = allDreamEntries();
+  const filtered = galaxyState.filter === 'all'
+    ? entries
+    : entries.filter(e => (e.dream.cat || 'growth') === galaxyState.filter);
+  if (!filtered.length) return;
+  const title = galaxyState.filter === 'all'
+    ? 'Your dream constellation'
+    : `${catOf(galaxyState.filter).name} dreams`;
+  closeGalaxyDialog();
+  openAffirm(filtered.map(e => e.dream), title);
+});
+$('#galaxyPlant').addEventListener('click', () => {
+  closeGalaxyDialog();
+  openDreamSheet(null);
+});
+if (!('closedBy' in HTMLDialogElement.prototype)) {
+  const outside = (e, dialog) => {
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  const gd = $('#galaxyDialog');
+  let pressedOutside = false;
+  gd.addEventListener('pointerdown', e => { pressedOutside = gd.open && outside(e, gd); });
+  gd.addEventListener('pointerup', e => { if (pressedOutside && gd.open && outside(e, gd)) closeGalaxyDialog(); });
+}
 $('#wordIn').addEventListener('input', e => { S.themes[curScope().key] = e.target.value; recordDailyInput(); save(); });
 $('#wordIn').addEventListener('change', e => { if (e.target.value.trim()) island('sparkles', 'Your word', e.target.value.trim()); });
 $('#editDreams').addEventListener('click', () => { editDreams = !editDreams; renderDreams(); });
@@ -647,11 +930,12 @@ $('#dSave').addEventListener('click', () => {
 
 /* ---------- affirmation player ---------- */
 let afList = [], afI = 0, afT = null, afPlaying = false;
-function openAffirm() {
-  const sc = curScope(); afList = S.dreams[sc.key] || [];
+function openAffirm(customList = null, customTitle = null) {
+  const sc = curScope();
+  afList = Array.isArray(customList) ? customList : (S.dreams[sc.key] || []);
   if (!afList.length) return island('sprout', 'Plant a dream first', 'Then come back to affirm it');
   afI = 0; afPlaying = true;
-  $('#afKick').textContent = sc.title;
+  $('#afKick').textContent = customTitle || sc.title;
   $('#affirm').classList.add('open'); document.body.style.overflow = 'hidden';
   if (soundPref) soundOn();
   afShow();
