@@ -210,10 +210,11 @@ function renderStreakAchievements() {
     : `Every milestone unlocked · Best streak: ${best} days`;
   $('#streakAchievements').innerHTML = STREAK_MILESTONES.map(milestone => {
     const earned = best >= milestone.days;
+    const progress = Math.min(1, best / milestone.days);
     return `<div class="streak-ach ${earned ? 'earned' : 'locked'}" style="--c:${milestone.color}" aria-label="${milestone.days}-day ${milestone.name}${earned ? ', earned' : ', locked'}">
-      <span class="streak-medal">${ic('flame')}</span>
+      <span class="streak-medal" style="--progress:${Math.round(progress * 100)}%"><span class="streak-medal-core">${ic('flame')}</span></span>
       <b>${milestone.days} days</b>
-      <small>${milestone.name}${earned ? ' · Earned' : ''}</small>
+      <small>${earned ? '✓ ' : ''}${milestone.name}${earned ? ' · Earned' : ` · ${Math.round(progress * 100)}%`}</small>
     </div>`;
   }).join('');
 }
