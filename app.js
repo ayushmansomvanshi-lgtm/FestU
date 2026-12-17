@@ -90,7 +90,7 @@ let activeUserId = null;
 
 const DEFAULT_STATE = () => ({
   dreams: {}, themes: {}, tasks: {}, memories: {},
-  intentions: {}, moods: {}, mindful: {}, activityDays: {}, dailyReminders: {}
+  intentions: {}, moods: {}, mindful: {}, activityDays: {}, dailyReminders: {}, bestStreak: 0
 });
 
 function cloneState(value) {
@@ -158,6 +158,7 @@ function recordDailyInput() {
   if (!S) return;
   S.activityDays = S.activityDays || {};
   S.activityDays[todayStr()] = new Date().toISOString();
+  S.bestStreak = Math.max(Number(S.bestStreak) || 0, currentDailyStreak());
   renderStreakNote();
 }
 
@@ -173,6 +174,16 @@ function hasDailyInput(date) {
   );
 }
 
+const STREAK_MILESTONES = [
+  { days: 5, name: 'First spark', color: '#e08b52' },
+  { days: 10, name: 'Steady rhythm', color: '#d9a35b' },
+  { days: 20, name: 'Growing roots', color: '#7fae7a' },
+  { days: 30, name: 'A month of care', color: '#6b9fcf' },
+  { days: 50, name: 'Bright season', color: '#9a86d1' },
+  { days: 100, name: 'Quiet strength', color: '#d98394' },
+  { days: 365, name: 'One whole year', color: '#7f8bd6' }
+];
+
 function currentDailyStreak() {
   if (!S) return 0;
 
@@ -185,6 +196,26 @@ function currentDailyStreak() {
     cursor.setDate(cursor.getDate() - 1);
   }
   return streak;
+}
+
+function bestDailyStreak() {
+  return Math.max(Number(S?.bestStreak) || 0, currentDailyStreak());
+}
+
+function renderStreakAchievements() {
+  const best = bestDailyStreak();
+  const next = STREAK_MILESTONES.find(milestone => milestone.days > best);
+  $('#streakCaption').textContent = next
+    ? `Best streak: ${best} day${best === 1 ? '' : 's'} · ${next.days - best} to your ${next.days}-day ${next.name.toLowerCase()} badge`
+    : `Every milestone unlocked · Best streak: ${best} days`;
+  $('#streakAchievements').innerHTML = STREAK_MILESTONES.map(milestone => {
+    const earned = best >= milestone.days;
+    return `<div class="streak-ach ${earned ? 'earned' : 'locked'}" style="--c:${milestone.color}" aria-label="${milestone.days}-day ${milestone.name}${earned ? ', earned' : ', locked'}">
+      <span class="streak-medal">${ic('flame')}</span>
+      <b>${milestone.days} days</b>
+      <small>${milestone.name}${earned ? ' · Earned' : ''}</small>
+    </div>`;
+  }).join('');
 }
 
 function renderStreakNote() {
@@ -780,6 +811,7 @@ function openProfile() {
     ['heart', '#d98394', 'Memories kept', Object.keys(S.memories).length]
   ];
   $('#pStats').innerHTML = rows.map(([i, c, l, v]) => `<div class="statrow"><span class="tile" style="--c:${c}">${ic(i)}</span><div class="txt">${l}</div><b>${v}</b></div>`).join('');
+  renderStreakAchievements();
   const pref = LS.get('moonlit-atm', 'auto');
   $('#atms').innerHTML = [['auto','✨ Follow the sky'], ...Object.entries(ATM).map(([k, v]) => [k, v.join(' ')])]
     .map(([k, n]) => `<button class="${pref === k ? 'on' : ''}" data-a="${k}">${n}</button>`).join('');
