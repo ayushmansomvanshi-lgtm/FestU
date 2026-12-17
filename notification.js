@@ -13,6 +13,7 @@
   }
 
   const supabase = supabaseClient;
+  const productionUrl = 'https://moonlit-sigma.vercel.app/';
 
   let currentUser = null;
   let items = [];
@@ -160,6 +161,12 @@
       border: 0;
     }
 
+    .mln-alert-help {
+      padding: 0 18px 12px;
+      color: var(--ink2, currentColor);
+      font: 11px/1.45 var(--sans, system-ui);
+    }
+
     #mln-close {
       width: 32px;
       height: 32px;
@@ -294,6 +301,7 @@
             <button type="button" id="mln-close" aria-label="Close">✕</button>
           </div>
         </header>
+        <p class="mln-alert-help" id="mln-alert-help" role="status"></p>
 
         <div id="moonlit-notification-list">
           <div class="mln-empty">
@@ -355,27 +363,40 @@
 
   function updateSystemAlertButton() {
     const button = document.getElementById('mln-enable-alerts');
+    const help = document.getElementById('mln-alert-help');
     if (!button) return;
 
-    if (!('Notification' in window) || !window.isSecureContext) {
-      button.textContent = 'Alerts need HTTPS';
+    if (!('Notification' in window)) {
+      button.textContent = 'Alerts unavailable';
       button.disabled = true;
+      if (help) help.textContent = 'This browser does not support system notifications.';
+    } else if (!window.isSecureContext) {
+      button.textContent = 'Open secure website';
+      button.disabled = false;
+      if (help) help.textContent = 'Browsers only allow system alerts on HTTPS. Open Moonlit’s secure Vercel site to enable them.';
     } else if (Notification.permission === 'granted') {
       button.textContent = 'System alerts on';
       button.disabled = true;
+      if (help) help.textContent = 'System alerts are allowed for this website.';
     } else if (Notification.permission === 'denied') {
-      button.textContent = 'Allow alerts in browser settings';
+      button.textContent = 'Alerts blocked in browser';
       button.disabled = true;
+      if (help) help.textContent = 'Allow Notifications for moonlit-sigma.vercel.app in your browser’s site settings, then reload Moonlit. Also check that device notifications are enabled.';
     } else {
       button.textContent = 'Enable system alerts';
       button.disabled = false;
+      if (help) help.textContent = 'Choose this to let Moonlit show reminders outside the page.';
     }
   }
 
   async function enableSystemNotifications() {
     const button = document.getElementById('mln-enable-alerts');
-    if (!('Notification' in window) || !window.isSecureContext) {
+    if (!('Notification' in window)) {
       updateSystemAlertButton();
+      return false;
+    }
+    if (!window.isSecureContext) {
+      window.location.assign(productionUrl);
       return false;
     }
 
