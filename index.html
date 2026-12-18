@@ -46,7 +46,11 @@
   <div class="topbar" id="topbar"><span id="tbTitle"></span></div>
   <div class="wrap">
     <header class="hd">
-      <div class="cap"><span id="cap"></span><button class="atm" id="atmChip"></button></div>
+      <div class="cap">
+        <span id="cap"></span>
+        <button type="button" class="streak-chip" id="streakChip" aria-label="View your daily streak" hidden><span data-ic="flame"></span><b id="streakChipCount">0</b></button>
+        <button type="button" class="atm" id="atmChip"></button>
+      </div>
       <h1 id="title"></h1>
     </header>
 
@@ -92,7 +96,7 @@
     <section class="view" id="v-today">
       <div class="daynav">
         <button class="ibtn" id="prevDay" data-ic="chevl" aria-label="Previous day"></button>
-        <div class="dn"><b id="tDay"></b><span id="tDate"></span><small class="streak-note" id="tStreak"></small></div>
+        <div class="dn"><div class="dn-head"><b id="tDay"></b><button type="button" class="today-pill" id="backToday" hidden>Today</button></div><span id="tDate"></span><small class="streak-note" id="tStreak"></small></div>
         <button class="ibtn" id="nextDay" data-ic="chevr" aria-label="Next day"></button>
       </div>
       <div class="card intent"><p class="lbl">Intention</p><input id="intentIn" maxlength="90" placeholder="Today, I will move gently…" autocomplete="off"></div>
@@ -125,6 +129,14 @@
     <section class="view" id="v-memories">
       <div id="memToday"></div>
       <div class="sh"><span id="memHead">Memory garden</span><button class="link" id="addPast">+ Past day</button></div>
+      <div class="mem-tools" id="memTools" hidden>
+        <label class="searchbox">
+          <span data-ic="search"></span>
+          <input id="memSearch" type="search" placeholder="Search memories…" autocomplete="off" aria-label="Search memories">
+          <button type="button" class="search-clear" id="memSearchClear" data-ic="xmark" aria-label="Clear search" hidden></button>
+        </label>
+        <div class="mem-moods" id="memMoodFilter"></div>
+      </div>
       <div class="grid" id="memGrid"></div>
     </section>
   </div>
@@ -203,6 +215,7 @@
   <p class="af-cat" id="afCat"></p>
   <div class="af-dots" id="afDots"></div>
   <div class="af-ctrl"><button class="ibtn" id="afPrev" data-ic="chevl" aria-label="Previous"></button><button class="play" id="afPlay" aria-label="Play or pause"></button><button class="ibtn" id="afNext" data-ic="chevr" aria-label="Next"></button></div>
+  <div class="af-prog" aria-hidden="true"><i id="afBar"></i></div>
 </div>
 
 <!-- ============ POPUPS ============ -->
@@ -228,6 +241,14 @@
       <div class="constellation-spotlight" id="constellationSpotlight"></div>
     </div>
     <div class="galaxy-meter" id="galaxyMeter"></div>
+    <div class="galaxy-tools">
+      <label class="searchbox">
+        <span data-ic="search"></span>
+        <input id="galaxySearch" type="search" placeholder="Search dreams…" autocomplete="off" aria-label="Search dreams">
+        <button type="button" class="search-clear" id="galaxySearchClear" data-ic="xmark" aria-label="Clear dream search" hidden></button>
+      </label>
+      <div class="galaxy-seasons" id="galaxySeasons"></div>
+    </div>
     <div class="galaxy-filters" id="galaxyFilters"></div>
     <div class="galaxy-actions">
       <button type="button" class="btn sm" id="galaxyAffirm" data-ic="play">Affirm all</button>

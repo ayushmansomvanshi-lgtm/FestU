@@ -50,6 +50,7 @@ const P = {
   eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
   eyeoff:'<path d="M3 3l18 18M10.6 5.6A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.8 3.6M6.3 6.9C3.9 8.6 2.5 12 2.5 12S6 18.5 12 18.5c1.6 0 3-.4 4.2-1.1M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   pencil:'<path d="M15.5 4.5l4 4L8.5 19.5h-4v-4z"/><path d="M13 7l4 4"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
   alert:'<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/>'
 };
 const ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
@@ -264,10 +265,19 @@ function renderStreakAchievements() {
 function renderStreakNote() {
   const streak = currentDailyStreak();
   const note = $('#tStreak');
-  if (!note) return;
-  note.textContent = streak
-    ? `🔥 ${streak}-day streak`
-    : 'Your first check-in starts a streak';
+  if (note) {
+    note.textContent = streak
+      ? `🔥 ${streak}-day streak`
+      : 'Your first check-in starts a streak';
+  }
+  const chip = $('#streakChip');
+  const chipCount = $('#streakChipCount');
+  if (chip && chipCount) {
+    chip.hidden = !S;
+    chipCount.textContent = `${streak}d`;
+    chip.classList.toggle('on', streak > 0 && hasDailyInput(todayStr()));
+    chip.setAttribute('aria-label', streak ? `${streak}-day streak. View streak achievements` : 'Start your daily streak');
+  }
 }
 
 async function loadData(authUser) {
@@ -477,6 +487,9 @@ async function enterApp(authUser) {
   editDreams = false;
   editTasks = false;
   catFilter = 'all';
+  memQuery = '';
+  memMoodFilter = 'all';
+  if ($('#memSearch')) $('#memSearch').value = '';
   renderAll();
   show(LS.get('moonlit-tab', 'dreams'));
   startDailyReminderMonitor();
@@ -512,6 +525,10 @@ function show(v) {
 $$('.tab[data-v]').forEach(t => t.addEventListener('click', () => show(t.dataset.v)));
 $('#meBtn').addEventListener('click', openProfile);
 $('#atmChip').addEventListener('click', openProfile);
+$('#streakChip').addEventListener('click', () => {
+  openProfile();
+  requestAnimationFrame(() => $('#streakAchievements')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+});
 function onScroll() { $('#topbar').classList.toggle('show', window.scrollY > 90); }
 window.addEventListener('scroll', onScroll, { passive:true });
 
@@ -622,7 +639,23 @@ function renderDreamGalaxy() {
   $('#dreamGalaxyDots').innerHTML = total > 14 ? `${dots}<span>+${total - 14}</span>` : dots;
 }
 
-const galaxyState = { filter: 'all', selectedId: null };
+const galaxyState = { filter: 'all', season: 'all', query: '', selectedId: null };
+
+function filteredGalaxyEntries(allEntries) {
+  const q = galaxyState.query.trim().toLowerCase();
+  return allEntries.filter(entry => {
+    if (galaxyState.season !== 'all' && entry.scopeType !== galaxyState.season) return false;
+    if (galaxyState.filter !== 'all' && (entry.dream.cat || 'growth') !== galaxyState.filter) return false;
+    if (q) {
+      const catName = catOf(entry.dream.cat).name.toLowerCase();
+      const match = entry.dream.text.toLowerCase().includes(q)
+        || entry.scopeLabel.toLowerCase().includes(q)
+        || catName.includes(q);
+      if (!match) return false;
+    }
+    return true;
+  });
+}
 
 function constellationPoints(entries) {
   const total = entries.length;
@@ -654,23 +687,42 @@ function renderGalaxyDialog() {
     [total - totalReceived, 'Unfolding']
   ].map(([value, label]) => `<div class="meter-pill"><b>${value}</b><small>${label}</small></div>`).join('');
 
-  if (galaxyState.filter !== 'all' && !allEntries.some(e => (e.dream.cat || 'growth') === galaxyState.filter)) {
+  $('#galaxySearchClear').hidden = !galaxyState.query;
+
+  const seasonTypes = [
+    ['all', 'All seasons'],
+    ['year', 'Year'],
+    ['month', 'Month'],
+    ['week', 'Week']
+  ].filter(([id]) => id === 'all' || allEntries.some(e => e.scopeType === id));
+  if (galaxyState.season !== 'all' && !seasonTypes.some(([id]) => id === galaxyState.season)) {
+    galaxyState.season = 'all';
+  }
+  $('#galaxySeasons').hidden = seasonTypes.length <= 2;
+  $('#galaxySeasons').innerHTML = seasonTypes.map(([id, label]) => {
+    const count = id === 'all' ? total : allEntries.filter(e => e.scopeType === id).length;
+    return `<button type="button" class="mood-chip ${galaxyState.season === id ? 'on' : ''}" data-s="${id}">${label} <em>${count}</em></button>`;
+  }).join('');
+
+  const seasonEntries = galaxyState.season === 'all'
+    ? allEntries
+    : allEntries.filter(e => e.scopeType === galaxyState.season);
+
+  if (galaxyState.filter !== 'all' && !seasonEntries.some(e => (e.dream.cat || 'growth') === galaxyState.filter)) {
     galaxyState.filter = 'all';
   }
 
-  const filterCats = [{ id: 'all', name: 'All', c: 'var(--ac)', count: total }].concat(
+  const filterCats = [{ id: 'all', name: 'All', c: 'var(--ac)', count: seasonEntries.length }].concat(
     CATS.map(c => ({
       ...c,
-      count: allEntries.filter(e => (e.dream.cat || 'growth') === c.id).length
+      count: seasonEntries.filter(e => (e.dream.cat || 'growth') === c.id).length
     })).filter(c => c.count > 0)
   );
   $('#galaxyFilters').innerHTML = filterCats.map(c =>
     `<button type="button" class="cat ${galaxyState.filter === c.id ? 'on' : ''}" data-c="${c.id}" style="--c:${c.c}"><i></i>${c.name}<em>${c.count}</em></button>`
   ).join('');
 
-  const filtered = galaxyState.filter === 'all'
-    ? allEntries
-    : allEntries.filter(e => (e.dream.cat || 'growth') === galaxyState.filter);
+  const filtered = filteredGalaxyEntries(allEntries);
 
   if (!filtered.some(e => e.dream.id === galaxyState.selectedId)) {
     galaxyState.selectedId = filtered[0]?.dream.id || null;
@@ -708,14 +760,17 @@ function renderGalaxyDialog() {
     return `<button type="button" class="constellation-star ${pt.dream.done ? 'done' : ''} ${active ? 'active' : ''}" data-id="${esc(pt.dream.id)}" data-scope="${esc(pt.scopeKey)}" style="left:${left}%;top:${top}%;--c:${c.c};--d:${delay}s" aria-label="${esc(pt.dream.text)} (${esc(c.name)}, ${esc(pt.scopeLabel)})" aria-pressed="${active}"><span>${pt.dream.done ? '✦' : '✧'}</span></button>`;
   }).join('');
 
+  const hasFilters = galaxyState.filter !== 'all' || galaxyState.season !== 'all' || galaxyState.query.trim().length > 0;
   $('#constellationMap').innerHTML = points.length
     ? `<svg class="constellation-svg" viewBox="0 0 420 220" preserveAspectRatio="none" aria-hidden="true">${ambient}${lines}</svg>${starsHtml}`
-    : `<svg class="constellation-svg" viewBox="0 0 420 220" preserveAspectRatio="none" aria-hidden="true">${ambient}</svg><div class="constellation-empty"><b>A quiet night sky</b><p>Plant your first dream and watch your constellation light up across seasons.</p></div>`;
+    : `<svg class="constellation-svg" viewBox="0 0 420 220" preserveAspectRatio="none" aria-hidden="true">${ambient}</svg><div class="constellation-empty"><b>${hasFilters && total ? 'No matching stars' : 'A quiet night sky'}</b><p>${hasFilters && total ? 'Try clearing a filter or searching another phrase.' : 'Plant your first dream and watch your constellation light up across seasons.'}</p></div>`;
 
   renderGalaxySpotlight(points);
 
   $('#galaxyAffirm').disabled = filtered.length === 0;
-  $('#galaxyAffirm').textContent = galaxyState.filter === 'all' ? 'Affirm all' : `Affirm ${catOf(galaxyState.filter).name}`;
+  $('#galaxyAffirm').textContent = !hasFilters
+    ? 'Affirm all'
+    : `Affirm (${filtered.length})`;
 
   $('#galaxyList').innerHTML = filtered.length
     ? filtered.map((entry, index) => {
@@ -730,13 +785,11 @@ function renderGalaxyDialog() {
         <button type="button" class="starb" data-galaxy-star="${esc(entry.dream.id)}" data-scope="${esc(entry.scopeKey)}" aria-label="${entry.dream.done ? 'Mark as unfolding' : 'Mark as received'}">${ic(entry.dream.done ? 'starf' : 'star')}</button>
       </div>`;
     }).join('')
-    : '';
+    : (hasFilters && total ? `<div class="card empty"><button type="button" class="btn soft sm" id="galaxyResetFilters">Show all ${total} dreams</button></div>` : '');
 }
 
 function renderGalaxySpotlight(points = null) {
-  const entries = points || (galaxyState.filter === 'all'
-    ? allDreamEntries()
-    : allDreamEntries().filter(e => (e.dream.cat || 'growth') === galaxyState.filter));
+  const entries = points || filteredGalaxyEntries(allDreamEntries());
   const selected = entries.find(p => p.dream.id === galaxyState.selectedId) || null;
   if (selected) {
     const c = catOf(selected.dream.cat);
@@ -789,6 +842,9 @@ function supportsTopLayerExit() {
 function openGalaxyDialog() {
   const entries = allDreamEntries();
   galaxyState.filter = 'all';
+  galaxyState.season = 'all';
+  galaxyState.query = '';
+  if ($('#galaxySearch')) $('#galaxySearch').value = '';
   galaxyState.selectedId = entries[0]?.dream.id || null;
   renderGalaxyDialog();
   const dialog = $('#galaxyDialog');
@@ -856,7 +912,35 @@ $('#heroAdd').addEventListener('click', () => openDreamSheet(null));
 $('#playAff').addEventListener('click', () => openAffirm());
 $('#dreamGalaxy').addEventListener('click', openGalaxyDialog);
 $('#galaxyClose').addEventListener('click', closeGalaxyDialog);
+$('#galaxySearch').addEventListener('input', e => {
+  galaxyState.query = e.target.value;
+  renderGalaxyDialog();
+});
+$('#galaxySearch').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.isComposing) e.target.blur();
+});
+$('#galaxySearchClear').addEventListener('click', () => {
+  galaxyState.query = '';
+  $('#galaxySearch').value = '';
+  $('#galaxySearch').focus();
+  renderGalaxyDialog();
+});
 $('#galaxyDialog').addEventListener('click', e => {
+  const seasonBtn = e.target.closest('#galaxySeasons .mood-chip');
+  if (seasonBtn) {
+    galaxyState.season = seasonBtn.dataset.s;
+    renderGalaxyDialog();
+    return;
+  }
+  const resetBtn = e.target.closest('#galaxyResetFilters');
+  if (resetBtn) {
+    galaxyState.filter = 'all';
+    galaxyState.season = 'all';
+    galaxyState.query = '';
+    $('#galaxySearch').value = '';
+    renderGalaxyDialog();
+    return;
+  }
   const filterBtn = e.target.closest('#galaxyFilters .cat');
   if (filterBtn) {
     galaxyState.filter = filterBtn.dataset.c;
@@ -900,14 +984,11 @@ $('#galaxyDialog').addEventListener('click', e => {
   }
 });
 $('#galaxyAffirm').addEventListener('click', async () => {
-  const entries = allDreamEntries();
-  const filtered = galaxyState.filter === 'all'
-    ? entries
-    : entries.filter(e => (e.dream.cat || 'growth') === galaxyState.filter);
+  const filtered = filteredGalaxyEntries(allDreamEntries());
   if (!filtered.length) return;
-  const title = galaxyState.filter === 'all'
+  const title = galaxyState.filter === 'all' && galaxyState.season === 'all' && !galaxyState.query.trim()
     ? 'Your dream constellation'
-    : `${catOf(galaxyState.filter).name} dreams`;
+    : 'Filtered dreams';
   await closeGalaxyDialog();
   openAffirm(filtered.map(e => e.dream), title);
 });
@@ -987,30 +1068,99 @@ $('#dSave').addEventListener('click', () => {
 });
 
 /* ---------- affirmation player ---------- */
-let afList = [], afI = 0, afT = null, afPlaying = false;
+let afList = [], afI = 0, afT = null, afSwapT = null, afRAF = null, afPlaying = false, afStart = 0, afElapsed = 0;
+const AF_DURATION = 9000;
 function openAffirm(customList = null, customTitle = null) {
   const sc = curScope();
   afList = Array.isArray(customList) ? customList : (S.dreams[sc.key] || []);
   if (!afList.length) return island('sprout', 'Plant a dream first', 'Then come back to affirm it');
-  afI = 0; afPlaying = true;
+  afI = 0; afElapsed = 0; afPlaying = true;
   $('#afKick').textContent = customTitle || sc.title;
   $('#affirm').classList.add('open'); document.body.style.overflow = 'hidden';
   if (soundPref) soundOn();
-  afShow();
+  afShow(true);
 }
-function afShow() {
+function afTick() {
+  if (!afPlaying) return;
+  const progress = Math.min(1, (afElapsed + (Date.now() - afStart)) / AF_DURATION);
+  $('#afBar').style.transform = `scaleX(${progress})`;
+  if (progress < 1) afRAF = requestAnimationFrame(afTick);
+}
+function afStep(delta) {
+  if (!afList.length) return;
+  afI = (afI + delta + afList.length) % afList.length;
+  afShow(true);
+}
+function afShow(resetProgress = true) {
   clearTimeout(afT);
-  const t = $('#afText'); t.classList.remove('in');
-  setTimeout(() => { const d = afList[afI]; t.textContent = d.text; $('#afCat').textContent = catOf(d.cat).name; t.classList.add('in'); }, 700);
+  cancelAnimationFrame(afRAF);
+  if (resetProgress) {
+    clearTimeout(afSwapT);
+    afElapsed = 0;
+    $('#afBar').style.transform = 'scaleX(0)';
+    const t = $('#afText');
+    t.classList.remove('in');
+    afSwapT = setTimeout(() => {
+      const d = afList[afI];
+      if (!d) return;
+      t.textContent = d.text;
+      $('#afCat').textContent = catOf(d.cat).name;
+      t.classList.add('in');
+    }, 520);
+  }
   $('#afDots').innerHTML = afList.map((_, i) => `<i class="${i === afI ? 'on' : ''}"></i>`).join('');
   $('#afPlay').innerHTML = ic(afPlaying ? 'pause' : 'play');
-  if (afPlaying) afT = setTimeout(() => { afI = (afI + 1) % afList.length; afShow(); }, 9000);
+  if (afPlaying) {
+    afStart = Date.now();
+    const remaining = Math.max(0, AF_DURATION - afElapsed);
+    afT = setTimeout(() => { afStep(1); }, remaining);
+    afRAF = requestAnimationFrame(afTick);
+  }
 }
-function closeAffirm() { if (!$('#affirm').classList.contains('open')) return; clearTimeout(afT); afPlaying = false; $('#affirm').classList.remove('open'); document.body.style.overflow = ''; soundOff(); }
+function closeAffirm() {
+  if (!$('#affirm').classList.contains('open')) return;
+  clearTimeout(afT); clearTimeout(afSwapT); cancelAnimationFrame(afRAF);
+  afPlaying = false; afElapsed = 0;
+  $('#afBar').style.transform = 'scaleX(0)';
+  $('#affirm').classList.remove('open'); document.body.style.overflow = ''; soundOff();
+}
 $('#afClose').addEventListener('click', closeAffirm);
-$('#afPlay').addEventListener('click', () => { afPlaying = !afPlaying; afShow(); });
-$('#afNext').addEventListener('click', () => { afI = (afI + 1) % afList.length; afShow(); });
-$('#afPrev').addEventListener('click', () => { afI = (afI - 1 + afList.length) % afList.length; afShow(); });
+$('#afPlay').addEventListener('click', () => {
+  if (afPlaying) afElapsed = Math.min(AF_DURATION, afElapsed + (Date.now() - afStart));
+  afPlaying = !afPlaying;
+  afShow(false);
+});
+$('#afNext').addEventListener('click', () => afStep(1));
+$('#afPrev').addEventListener('click', () => afStep(-1));
+(() => {
+  const el = $('#affirm');
+  let x0 = null, y0 = 0, dx = 0, dy = 0;
+  el.addEventListener('touchstart', e => {
+    if (e.target.closest('button') || e.touches.length !== 1) return;
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; dy = 0;
+  }, { passive: true });
+  el.addEventListener('touchmove', e => {
+    if (x0 == null) return;
+    dx = e.touches[0].clientX - x0;
+    dy = e.touches[0].clientY - y0;
+    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 12) {
+      $('#afText').style.transform = `translateX(${Math.max(-64, Math.min(64, dx * 0.45))}px)`;
+    }
+  }, { passive: true });
+  const endSwipe = () => {
+    if (x0 == null) return;
+    $('#afText').style.transform = '';
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.15) afStep(dx < 0 ? 1 : -1);
+    x0 = null; dx = 0; dy = 0;
+  };
+  el.addEventListener('touchend', endSwipe);
+  el.addEventListener('touchcancel', endSwipe);
+})();
+document.addEventListener('keydown', e => {
+  if (!$('#affirm').classList.contains('open')) return;
+  if (e.key === 'ArrowRight') afStep(1);
+  else if (e.key === 'ArrowLeft') afStep(-1);
+});
 
 /* ================= TODAY ================= */
 let tDate = todayStr(), editTasks = false;
@@ -1028,6 +1178,7 @@ function renderWeek() {
 function renderToday() {
   const d = parse(tDate);
   $('#tDay').textContent = dayLabel();
+  $('#backToday').hidden = tDate === todayStr();
   $('#tDate').textContent = d.toLocaleDateString('en', { weekday:'long', day:'numeric', month:'long' });
   renderStreakNote();
   $('#intentIn').value = S.intentions[tDate] || '';
@@ -1059,6 +1210,7 @@ $('#intentIn').addEventListener('change', e => { if (e.target.value.trim()) isla
 const shiftDay = n => { const d = parse(tDate); d.setDate(d.getDate() + n); tDate = ymd(d); editTasks = false; renderToday(); };
 $('#prevDay').addEventListener('click', () => shiftDay(-1));
 $('#nextDay').addEventListener('click', () => shiftDay(1));
+$('#backToday').addEventListener('click', () => { tDate = todayStr(); editTasks = false; renderToday(); });
 $('#wk').addEventListener('click', e => { const c = e.target.closest('.wd'); if (c) { tDate = c.dataset.d; editTasks = false; renderToday(); } });
 $('#editTasks').addEventListener('click', () => { editTasks = !editTasks; renderToday(); });
 $('#taskForm').addEventListener('submit', e => {
@@ -1119,6 +1271,7 @@ $('#breathBtn').addEventListener('click', openBreathe);
 $('#breathCard').addEventListener('click', openBreathe);
 
 /* ================= MEMORIES ================= */
+let memQuery = '', memMoodFilter = 'all';
 function memCard(date, m, big) {
   const d = parse(date);
   return `<article class="mem s${m.ci || 0} ${big ? 'big' : ''}" data-date="${date}" tabindex="0">
@@ -1127,16 +1280,84 @@ function memCard(date, m, big) {
 }
 function renderMem() {
   const T = todayStr(), m = S.memories[T];
-  $('#memToday').innerHTML = m ? memCard(T, m, true)
-    : `<button class="card mprompt"><div class="glow"></div><p class="lbl">Today’s gentle question</p><h3>${esc(promptFor(T))}</h3><span class="btn sm">${ic('pencil')}<span>Write a memory</span></span></button>`;
-  const past = Object.keys(S.memories).filter(k => k !== T).sort().reverse();
-  const total = Object.keys(S.memories).length;
-  $('#memHead').textContent = total ? `Memory garden · ${total}` : 'Memory garden';
-  $('#memGrid').innerHTML = past.length ? past.map((k, i) => memCard(k, S.memories[k], false).replace('tabindex', `style="animation-delay:${i * 50}ms" tabindex`)).join('')
-    : `<div class="card empty"><b>Your garden is waiting</b>One small memory a day.<br>Watch it bloom over time.</div>`;
+  const allDates = Object.keys(S.memories).sort().reverse();
+  const total = allDates.length;
+  const q = memQuery.trim().toLowerCase();
+  const moodsUsed = [...new Set(allDates.map(k => S.memories[k]?.mood).filter(Boolean))];
+  if (memMoodFilter !== 'all' && !moodsUsed.includes(memMoodFilter)) memMoodFilter = 'all';
+
+  $('#memTools').hidden = total === 0;
+  $('#memSearchClear').hidden = !memQuery;
+  $('#memMoodFilter').hidden = moodsUsed.length <= 1;
+  $('#memMoodFilter').innerHTML = moodsUsed.length > 1
+    ? [`<button type="button" class="mood-chip ${memMoodFilter === 'all' ? 'on' : ''}" data-m="all">All moods</button>`]
+      .concat(moodsUsed.map(mood => {
+        const count = allDates.filter(k => S.memories[k]?.mood === mood).length;
+        return `<button type="button" class="mood-chip ${memMoodFilter === mood ? 'on' : ''}" data-m="${esc(mood)}">${mood} <em>${count}</em></button>`;
+      })).join('')
+    : '';
+
+  const isFiltering = Boolean(q || memMoodFilter !== 'all');
+  $('#memToday').hidden = isFiltering;
+  $('#memToday').innerHTML = !isFiltering
+    ? (m ? memCard(T, m, true)
+      : `<button class="card mprompt"><div class="glow"></div><p class="lbl">Today’s gentle question</p><h3>${esc(promptFor(T))}</h3><span class="btn sm">${ic('pencil')}<span>Write a memory</span></span></button>`)
+    : '';
+
+  const listDates = isFiltering
+    ? allDates.filter(k => {
+      const entry = S.memories[k];
+      if (!entry) return false;
+      if (memMoodFilter !== 'all' && entry.mood !== memMoodFilter) return false;
+      if (q) {
+        const dateLabel = parse(k).toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).toLowerCase();
+        if (!entry.text.toLowerCase().includes(q) && !dateLabel.includes(q)) return false;
+      }
+      return true;
+    })
+    : allDates.filter(k => k !== T);
+
+  $('#memHead').textContent = isFiltering
+    ? `Memory garden · ${listDates.length} found`
+    : (total ? `Memory garden · ${total}` : 'Memory garden');
+
+  $('#memGrid').innerHTML = listDates.length
+    ? listDates.map((k, i) => memCard(k, S.memories[k], false).replace('tabindex', `style="animation-delay:${Math.min(i * 45, 360)}ms" tabindex`)).join('')
+    : isFiltering
+      ? `<div class="card empty"><b>No matching memories</b>Try another word or mood.<br><br><button type="button" class="btn soft sm" id="memResetFilter">Clear filters</button></div>`
+      : `<div class="card empty"><b>Your garden is waiting</b>One small memory a day.<br>Watch it bloom over time.</div>`;
 }
+$('#memSearch').addEventListener('input', e => {
+  memQuery = e.target.value;
+  renderMem();
+});
+$('#memSearch').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.isComposing) e.target.blur();
+});
+$('#memSearchClear').addEventListener('click', () => {
+  memQuery = '';
+  $('#memSearch').value = '';
+  $('#memSearch').focus();
+  renderMem();
+});
+$('#memMoodFilter').addEventListener('click', e => {
+  const b = e.target.closest('.mood-chip');
+  if (!b) return;
+  memMoodFilter = b.dataset.m;
+  renderMem();
+});
 $('#memToday').addEventListener('click', () => openMem(todayStr()));
-$('#memGrid').addEventListener('click', e => { const c = e.target.closest('.mem'); if (c) openMem(c.dataset.date); });
+$('#memGrid').addEventListener('click', e => {
+  if (e.target.closest('#memResetFilter')) {
+    memQuery = '';
+    memMoodFilter = 'all';
+    $('#memSearch').value = '';
+    renderMem();
+    return;
+  }
+  const c = e.target.closest('.mem');
+  if (c) openMem(c.dataset.date);
+});
 $('#addPast').addEventListener('click', () => { const y = new Date(); y.setDate(y.getDate() - 1); openMem(ymd(y)); });
 
 let mEdit = null, mMood = MOODS[0], mCi = 1;
