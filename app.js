@@ -681,8 +681,9 @@ function renderGalaxyDialog() {
     const ax = ((i * 73 + 29) % 396) + 12;
     const ay = ((i * 137 + 19) % 196) + 12;
     const r = (i % 3) * 0.45 + 0.6;
-    const op = ((i % 4) * 0.12 + 0.18).toFixed(2);
-    return `<circle cx="${ax}" cy="${ay}" r="${r}" fill="#eceeff" opacity="${op}"/>`;
+    const dur = (5.5 + (i % 5) * 1.1).toFixed(1);
+    const delay = (-((i * 1.3) % 7)).toFixed(1);
+    return `<circle class="ambient-star" cx="${ax}" cy="${ay}" r="${r}" fill="#eceeff" style="--dur:${dur}s;--d:${delay}s"/>`;
   }).join('');
 
   const linesByCat = {};
@@ -694,23 +695,49 @@ function renderGalaxyDialog() {
     const color = catOf(catId).c;
     return group.slice(1).map((pt, i) => {
       const prev = group[i];
-      return `<line x1="${prev.x}" y1="${prev.y}" x2="${pt.x}" y2="${pt.y}" stroke="${color}" stroke-opacity="0.38" stroke-width="1.2" stroke-dasharray="3 3"/>`;
+      return `<line class="constellation-line" x1="${prev.x}" y1="${prev.y}" x2="${pt.x}" y2="${pt.y}" stroke="${color}" stroke-opacity="0.38" stroke-width="1.2" stroke-dasharray="3 3" style="animation-delay:${Math.min(i * 60, 420)}ms"/>`;
     });
   }).join('');
 
-  const starsHtml = points.map(pt => {
+  const starsHtml = points.map((pt, index) => {
     const c = catOf(pt.dream.cat);
     const active = pt.dream.id === galaxyState.selectedId;
     const left = (pt.x / 420 * 100).toFixed(2);
     const top = (pt.y / 220 * 100).toFixed(2);
-    return `<button type="button" class="constellation-star ${pt.dream.done ? 'done' : ''} ${active ? 'active' : ''}" data-id="${esc(pt.dream.id)}" data-scope="${esc(pt.scopeKey)}" style="left:${left}%;top:${top}%;--c:${c.c}" aria-label="${esc(pt.dream.text)} (${esc(c.name)}, ${esc(pt.scopeLabel)})" aria-pressed="${active}"><span>${pt.dream.done ? '✦' : '✧'}</span></button>`;
+    const delay = (-((index * 0.9) % 6)).toFixed(2);
+    return `<button type="button" class="constellation-star ${pt.dream.done ? 'done' : ''} ${active ? 'active' : ''}" data-id="${esc(pt.dream.id)}" data-scope="${esc(pt.scopeKey)}" style="left:${left}%;top:${top}%;--c:${c.c};--d:${delay}s" aria-label="${esc(pt.dream.text)} (${esc(c.name)}, ${esc(pt.scopeLabel)})" aria-pressed="${active}"><span>${pt.dream.done ? '✦' : '✧'}</span></button>`;
   }).join('');
 
   $('#constellationMap').innerHTML = points.length
     ? `<svg class="constellation-svg" viewBox="0 0 420 220" preserveAspectRatio="none" aria-hidden="true">${ambient}${lines}</svg>${starsHtml}`
     : `<svg class="constellation-svg" viewBox="0 0 420 220" preserveAspectRatio="none" aria-hidden="true">${ambient}</svg><div class="constellation-empty"><b>A quiet night sky</b><p>Plant your first dream and watch your constellation light up across seasons.</p></div>`;
 
-  const selected = points.find(p => p.dream.id === galaxyState.selectedId) || null;
+  renderGalaxySpotlight(points);
+
+  $('#galaxyAffirm').disabled = filtered.length === 0;
+  $('#galaxyAffirm').textContent = galaxyState.filter === 'all' ? 'Affirm all' : `Affirm ${catOf(galaxyState.filter).name}`;
+
+  $('#galaxyList').innerHTML = filtered.length
+    ? filtered.map((entry, index) => {
+      const c = catOf(entry.dream.cat);
+      const active = entry.dream.id === galaxyState.selectedId;
+      return `<div class="gitem ${entry.dream.done ? 'done' : ''} ${active ? 'active' : ''}" data-id="${esc(entry.dream.id)}" data-scope="${esc(entry.scopeKey)}" style="--c:${c.c};animation-delay:${Math.min(index * 45, 360)}ms">
+        <span class="tile" style="--c:${c.c}">${ic(c.icon)}</span>
+        <button type="button" class="gitem-body" data-galaxy-select="${esc(entry.dream.id)}">
+          <strong>${esc(entry.dream.text)}</strong>
+          <span class="gitem-meta"><span class="gitem-season">${esc(entry.scopeLabel)}</span><span>${entry.dream.done ? 'Received with gratitude' : c.name}</span></span>
+        </button>
+        <button type="button" class="starb" data-galaxy-star="${esc(entry.dream.id)}" data-scope="${esc(entry.scopeKey)}" aria-label="${entry.dream.done ? 'Mark as unfolding' : 'Mark as received'}">${ic(entry.dream.done ? 'starf' : 'star')}</button>
+      </div>`;
+    }).join('')
+    : '';
+}
+
+function renderGalaxySpotlight(points = null) {
+  const entries = points || (galaxyState.filter === 'all'
+    ? allDreamEntries()
+    : allDreamEntries().filter(e => (e.dream.cat || 'growth') === galaxyState.filter));
+  const selected = entries.find(p => p.dream.id === galaxyState.selectedId) || null;
   if (selected) {
     const c = catOf(selected.dream.cat);
     const target = findScopeTarget(selected.scopeKey);
@@ -726,24 +753,37 @@ function renderGalaxyDialog() {
   } else {
     $('#constellationSpotlight').innerHTML = `<p class="spotlight-empty">Every dream you plant becomes a star in your sky.</p>`;
   }
+}
 
-  $('#galaxyAffirm').disabled = filtered.length === 0;
-  $('#galaxyAffirm').textContent = galaxyState.filter === 'all' ? 'Affirm all' : `Affirm ${catOf(galaxyState.filter).name}`;
+function selectGalaxyStar(id) {
+  galaxyState.selectedId = id;
+  $$('#constellationMap .constellation-star').forEach(btn => {
+    const on = btn.dataset.id === id;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', String(on));
+  });
+  $$('#galaxyList .gitem').forEach(row => {
+    row.classList.toggle('active', row.dataset.id === id);
+  });
+  renderGalaxySpotlight();
+}
 
-  $('#galaxyList').innerHTML = filtered.length
-    ? filtered.map(entry => {
-      const c = catOf(entry.dream.cat);
-      const active = entry.dream.id === galaxyState.selectedId;
-      return `<div class="gitem ${entry.dream.done ? 'done' : ''} ${active ? 'active' : ''}" data-id="${esc(entry.dream.id)}" data-scope="${esc(entry.scopeKey)}" style="--c:${c.c}">
-        <span class="tile" style="--c:${c.c}">${ic(c.icon)}</span>
-        <button type="button" class="gitem-body" data-galaxy-select="${esc(entry.dream.id)}">
-          <strong>${esc(entry.dream.text)}</strong>
-          <span class="gitem-meta"><span class="gitem-season">${esc(entry.scopeLabel)}</span><span>${entry.dream.done ? 'Received with gratitude' : c.name}</span></span>
-        </button>
-        <button type="button" class="starb" data-galaxy-star="${esc(entry.dream.id)}" data-scope="${esc(entry.scopeKey)}" aria-label="${entry.dream.done ? 'Mark as unfolding' : 'Mark as received'}">${ic(entry.dream.done ? 'starf' : 'star')}</button>
-      </div>`;
-    }).join('')
-    : '';
+let supportsDisplayTransition;
+function canTransitionDisplay() {
+  if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
+  if (!window.CSS?.supports?.('transition-behavior', 'allow-discrete') || !document.body) return false;
+  const probe = document.createElement('div');
+  probe.style.cssText = 'transition: display 1s allow-discrete !important; display: block;';
+  document.body.appendChild(probe);
+  getComputedStyle(probe).display;
+  probe.style.display = 'none';
+  supportsDisplayTransition = getComputedStyle(probe).display === 'block';
+  probe.remove();
+  return supportsDisplayTransition;
+}
+
+function supportsTopLayerExit() {
+  return window.CSS?.supports?.('overlay', 'auto') && canTransitionDisplay();
 }
 
 function openGalaxyDialog() {
@@ -752,13 +792,26 @@ function openGalaxyDialog() {
   galaxyState.selectedId = entries[0]?.dream.id || null;
   renderGalaxyDialog();
   const dialog = $('#galaxyDialog');
+  dialog.removeAttribute('data-closing');
   if (typeof dialog.showModal === 'function') dialog.showModal();
   else dialog.setAttribute('open', '');
 }
 
-function closeGalaxyDialog() {
+async function closeGalaxyDialog() {
   const dialog = $('#galaxyDialog');
-  if (!dialog.open) return;
+  if (!dialog.open || dialog.hasAttribute('data-closing')) return;
+  if (!supportsTopLayerExit()) {
+    dialog.setAttribute('data-closing', '');
+    const animations = typeof dialog.getAnimations === 'function' ? dialog.getAnimations({ subtree: true }) : [];
+    if (animations.length > 0) {
+      await Promise.race([
+        Promise.allSettled(animations.map(a => a.finished)),
+        new Promise(r => setTimeout(r, 800))
+      ]);
+    }
+    if (!dialog.hasAttribute('data-closing')) return;
+    dialog.removeAttribute('data-closing');
+  }
   if (typeof dialog.close === 'function') dialog.close();
   else dialog.removeAttribute('open');
 }
@@ -812,14 +865,12 @@ $('#galaxyDialog').addEventListener('click', e => {
   }
   const starBtn = e.target.closest('.constellation-star');
   if (starBtn) {
-    galaxyState.selectedId = starBtn.dataset.id;
-    renderGalaxyDialog();
+    selectGalaxyStar(starBtn.dataset.id);
     return;
   }
   const selectBtn = e.target.closest('[data-galaxy-select]');
   if (selectBtn) {
-    galaxyState.selectedId = selectBtn.dataset.galaxySelect;
-    renderGalaxyDialog();
+    selectGalaxyStar(selectBtn.dataset.galaxySelect);
     return;
   }
   const toggleBtn = e.target.closest('[data-galaxy-star]');
@@ -842,12 +893,13 @@ $('#galaxyDialog').addEventListener('click', e => {
     mSel[mType] = target.index;
     catFilter = 'all';
     setSeg($('#seg'), $(`#seg [data-t="${mType}"]`));
-    closeGalaxyDialog();
     renderDreams();
-    $('#dreamHead').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    closeGalaxyDialog().then(() => {
+      $('#dreamHead').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
   }
 });
-$('#galaxyAffirm').addEventListener('click', () => {
+$('#galaxyAffirm').addEventListener('click', async () => {
   const entries = allDreamEntries();
   const filtered = galaxyState.filter === 'all'
     ? entries
@@ -856,12 +908,18 @@ $('#galaxyAffirm').addEventListener('click', () => {
   const title = galaxyState.filter === 'all'
     ? 'Your dream constellation'
     : `${catOf(galaxyState.filter).name} dreams`;
-  closeGalaxyDialog();
+  await closeGalaxyDialog();
   openAffirm(filtered.map(e => e.dream), title);
 });
-$('#galaxyPlant').addEventListener('click', () => {
-  closeGalaxyDialog();
+$('#galaxyPlant').addEventListener('click', async () => {
+  await closeGalaxyDialog();
   openDreamSheet(null);
+});
+$('#galaxyDialog').addEventListener('cancel', e => {
+  if (!supportsTopLayerExit()) {
+    e.preventDefault();
+    closeGalaxyDialog();
+  }
 });
 if (!('closedBy' in HTMLDialogElement.prototype)) {
   const outside = (e, dialog) => {
